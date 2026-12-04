@@ -1,0 +1,27 @@
+{
+  "name": "profi-gamification",
+  "version": "1.1.0",
+  "description": "Motor de gamificação sem dependências para jogos e atividades educacionais: pontos, XP, estrelas, combo, medalhas e relatório de erros. / Zero-dependency gamification engine for educational games.",
+  "main": "profi-gamification.js",
+  "scripts": {
+    "test": "node test.js"
+  },
+  "keywords": [
+    "gamification",
+    "education",
+    "edtech",
+    "vocational-training",
+    "game-engine",
+    "offline",
+    "logistics"
+  ],
+  "author": "Fabio de Castro Fioravante",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FFioravante/profi-gamification.git"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}

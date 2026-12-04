@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Demo — profi-gamification</title>
+<style>
+  :root { --bg:#10131a; --card:#1a1f2b; --txt:#f2f4f8; --mut:#9aa3b5; --ok:#2edb8a; --bad:#ff5c6c; --acc:#ffb23e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--txt); }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.2rem; margin: 8px 0 12px; }
+  .hud { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .hud div { background:var(--card); border-radius:10px; padding:8px 12px; min-width:90px; }
+  .hud small { color:var(--mut); display:block; }
+  .hud b { font-size:1.3rem; }
+  .xp { height:8px; background:#2a3142; border-radius:6px; overflow:hidden; margin-bottom:16px; }
+  .xp i { display:block; height:100%; width:0; background:var(--acc); transition: width .4s; }
+  .card { background:var(--card); border-radius:14px; padding:18px; }
+  .q { font-size:1.15rem; margin:0 0 14px; }
+  .op { display:block; width:100%; text-align:left; margin:8px 0; padding:12px; border-radius:10px;
+        border:2px solid #2a3142; background:transparent; color:var(--txt); font-size:1rem; cursor:pointer; }
+  .op:hover { border-color:var(--acc); }
+  .op.certo { border-color:var(--ok); }
+  .op.errado { border-color:var(--bad); }
+  .fb { min-height:44px; margin-top:10px; color:var(--mut); }
+  .toast { position:fixed; right:14px; top:14px; background:var(--acc); color:#222; padding:10px 14px;
+           border-radius:10px; font-weight:600; opacity:0; transition:opacity .3s; }
+  .toast.on { opacity:1; }
+  button.go { margin-top:12px; padding:10px 16px; border-radius:10px; border:0; background:var(--acc); font-weight:700; cursor:pointer; }
+  ul { padding-left: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Quiz de logística — demo do motor de gamificação</h1>
+  <div class="hud">
+    <div><small>Pontos</small><b id="pts">0</b></div>
+    <div><small>Combo</small><b id="cmb">0</b></div>
+    <div><small>Nível</small><b id="niv">Aprendiz</b></div>
+  </div>
+  <div class="xp"><i id="xpbar"></i></div>
+  <div class="card" id="tela"></div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="../profi-gamification.js"></script>
+<script>
+  /* Perguntas de exemplo. Cada uma tem um "tipo", usado no relatório de erros. */
+  const PERGUNTAS = [
+    { tipo:'fifo', q:'No método FIFO, qual item sai primeiro do estoque?',
+      ops:['O que entrou primeiro','O que entrou por último','O mais caro'], certa:0 },
+    { tipo:'fifo', q:'Para produtos com validade, o FIFO ajuda a evitar...',
+      ops:['Falta de espaço','Vencimento de lotes','Atraso do fornecedor'], certa:1 },
+    { tipo:'abc', q:'Na curva ABC, os itens da classe A são...',
+      ops:['Poucos itens, grande valor','Muitos itens, pouco valor','Itens sem giro'], certa:0 },
+    { tipo:'abc', q:'Qual classe da curva ABC merece controle mais rigoroso?',
+      ops:['Classe C','Classe B','Classe A'], certa:2 },
+    { tipo:'inventario', q:'O inventário rotativo serve para...',
+      ops:['Contar o estoque aos poucos, ao longo do ano','Fechar o armazém uma vez ao ano','Trocar o layout'], certa:0 }
+  ];
+
+  const TEXTOS = {
+    competencias: { fifo:'Aplica o método FIFO', abc:'Classifica itens pela curva ABC', inventario:'Entende o inventário rotativo' },
+    sugestoes_melhoria: {
+      fifo:'Revise o FIFO: o primeiro lote a entrar é o primeiro a sair.',
+      abc:'Revise a curva ABC: A é pouco volume e muito valor.',
+      inventario:'Revise os tipos de inventário.'
+    }
+  };
+
+  const g = new ProfiGamificacao({ dificuldade:'medio' });
+  const $ = id => document.getElementById(id);
+  let i = 0, travado = false;
+
+  function toast(txt) { const t = $('toast'); t.textContent = txt; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 2000); }
+  function hud() { $('pts').textContent = g.pontos; $('cmb').textContent = g.combo; const n = g.nivel(); $('niv').textContent = n.titulo; $('xpbar').style.width = (n.progresso * 100) + '%'; }
+
+  g.on('medalha', m => toast('Medalha: ' + m.nome));
+  g.on('nivel', n => toast('Novo nível: ' + n.titulo));
+
+  function iniciar() {
+    i = 0;
+    g.iniciarFase({ id: 1, tempo: 0, metaEstrelas: { 3: 600, 2: 400, 1: 200 } });
+    hud(); mostrar();
+  }
+
+  function mostrar() {
+    travado = false;
+    const p = PERGUNTAS[i];
+    $('tela').innerHTML = '<p class="q">' + (i + 1) + '/' + PERGUNTAS.length + ' — ' + p.q + '</p>' +
+      p.ops.map((o, k) => '<button class="op" data-k="' + k + '">' + o + '</button>').join('') +
+      '<div class="fb" id="fb"></div>';
+    document.querySelectorAll('.op').forEach(b => b.onclick = () => responder(+b.dataset.k, b));
+  }
+
+  /* O jogo NÃO avisa antes se a resposta está certa: o veredito vem depois da escolha. */
+  function responder(k, btn) {
+    if (travado) return;
+    travado = true;
+    const p = PERGUNTAS[i];
+    if (k === p.certa) {
+      const r = g.registrarAcerto({ tipo: p.tipo });
+      btn.classList.add('certo');
+      $('fb').textContent = '+' + r.pontos + ' pontos (x' + r.multiplicador + ')';
+    } else {
+      g.registrarErro({ tipo: p.tipo });
+      btn.classList.add('errado');
+      document.querySelectorAll('.op')[p.certa].classList.add('certo');
+      $('fb').textContent = 'Não foi dessa vez. A resposta certa está em verde.';
+    }
+    hud();
+    setTimeout(() => { i++; i < PERGUNTAS.length ? mostrar() : fim(); }, 1200);
+  }
+
+  function fim() {
+    const r = g.finalizarFase({ concluida: true });
+    const rel = g.relatorioFinal(TEXTOS);
+    hud();
+    $('tela').innerHTML =
+      '<p class="q">Fim! ' + '★'.repeat(r.estrelas) + '☆'.repeat(3 - r.estrelas) + '</p>' +
+      '<p>' + r.pontos + ' pontos · ' + r.acertos + ' acertos · ' + r.erros + ' erros · combo máximo ' + r.comboMax + '</p>' +
+      '<p>XP ganho: ' + r.xpGanho + '</p>' +
+      (rel.competenciasDesenvolvidas.length ? '<p>Competências exercitadas:</p><ul>' + rel.competenciasDesenvolvidas.map(c => '<li>' + c + '</li>').join('') + '</ul>' : '') +
+      (r.erros ? '<p>Para revisar:</p><ul>' + rel.sugestoesMelhoria.map(s => '<li>' + s + '</li>').join('') + '</ul>' : '<p>Nada para revisar. Ótimo!</p>') +
+      '<button class="go" id="again">Jogar de novo</button>';
+    $('again').onclick = iniciar;
+  }
+
+  iniciar();
+</script>
+</body>
+</html>

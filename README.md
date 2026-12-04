@@ -49,8 +49,12 @@ No Node:
 const ProfiGamificacao = require('./profi-gamification.js');
 ```
 
-Há uma demonstração pronta em [`demo/index.html`](demo/index.html). Abra o arquivo no
-navegador, sem servidor.
+**Demonstração ao vivo:** https://ffioravante.github.io/profi-gamification/demo/
+(o mesmo arquivo de [`demo/index.html`](demo/index.html), que também abre direto no
+navegador, sem servidor).
+
+Jogo completo da mesma família: [PROFI Quiz Arena](https://github.com/FFioravante/profi-quiz-arena),
+um Passa ou Repassa para sala de aula com 325 perguntas e bancos em JSON aberto.
 
 ## API
 
